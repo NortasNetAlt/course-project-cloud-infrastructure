@@ -85,11 +85,11 @@ typedef struct {
 
 #### 2. Блок-схема чтения файла в произвольном порядке (`load_from_file`)
 
-![Блок-схема load_from_file](docs/load_from_file.png)
+<img width="642" height="1207" alt="load_from_file drawio" src="https://github.com/user-attachments/assets/f7486f09-ee8d-4074-8c6a-a486b781f7e5" />
 
 #### 3. Блок-схема анализа рядов и фиксации инцидентов (`analyze_all`)
 
-![Блок-схема analyze_all](docs/analyze_all.png)
+<img width="627" height="1017" alt="analyze_all drawio" src="https://github.com/user-attachments/assets/5cffc5b5-e228-451e-801d-513e4769e885" />
 
 ---
 
