@@ -4,9 +4,10 @@
 #include <string.h>
 #include <math.h>
 
-// Возвращает: >0 — число отсчётов, 0 — пустой файл, -1 — ошибка файла/формата, -2 — переполнение max_n
-int load_from_file(const char *filename, int times[], float iop[], float srv[], float ram[], int max_n) {
-    FILE *fp;
+// Читает данные (IOP, SRV, RAM) из файла, проверяет формат, полноту и дубликаты, сортирует по времени.
+// Возвращает: >0 — число отсчётов, 0 — пустой файл, -1 — ошибка файла/формата, -2 — переполнение max_n.
+int load_from_file(const char* filename, int times[], float iop[], float srv[], float ram[], int max_n) {
+    FILE* fp;
     int has_iop[MAX_N] = { 0 };
     int has_srv[MAX_N] = { 0 };
     int has_ram[MAX_N] = { 0 };
@@ -63,21 +64,24 @@ int load_from_file(const char *filename, int times[], float iop[], float srv[], 
             }
             iop[idx] = val;
             has_iop[idx] = 1;
-        } else if (strcmp(comp, "SRV") == 0) {
+        }
+        else if (strcmp(comp, "SRV") == 0) {
             if (has_srv[idx]) {
                 fclose(fp);
                 return -1;
             }
             srv[idx] = val;
             has_srv[idx] = 1;
-        } else if (strcmp(comp, "RAM") == 0) {
+        }
+        else if (strcmp(comp, "RAM") == 0) {
             if (has_ram[idx]) {
                 fclose(fp);
                 return -1;
             }
             ram[idx] = val;
             has_ram[idx] = 1;
-        } else {
+        }
+        else {
             fclose(fp);
             return -1;
         }
@@ -122,7 +126,9 @@ int load_from_file(const char *filename, int times[], float iop[], float srv[], 
     return n;
 }
 
-float calc_relative_change(float prev, float curr, int *ok) {
+// Считает относительное изменение Q = 100 * (curr - prev) / prev (%).
+// В *ok записывает 1 при успехе или 0, если prev == 0 (защита от деления на ноль).
+float calc_relative_change(float prev, float curr, int* ok) {
     if (prev == 0.0f) {
         *ok = 0;
         return 0.0f;
@@ -131,7 +137,7 @@ float calc_relative_change(float prev, float curr, int *ok) {
     return 100.0f * (curr - prev) / prev;
 }
 
-// Определение состояния компонента по порогу L
+// Определяет состояние компонента по порогу L: 1 (рост), -1 (снижение), 0 (норма).
 int get_state(float q, float threshold) {
     if (q > threshold) {
         return 1;
@@ -142,14 +148,22 @@ int get_state(float q, float threshold) {
     return 0;
 }
 
+// Проверяет условие инцидента «противоположные тенденции»: есть хотя бы один рост (1) и хотя бы одно снижение (-1).
 int check_incident(int s_iop, int s_srv, int s_ram) {
     int has_rise = (s_iop == 1 || s_srv == 1 || s_ram == 1);
     int has_fall = (s_iop == -1 || s_srv == -1 || s_ram == -1);
-    return (has_rise && has_fall) ? 1 : 0;
+    if (has_rise && has_fall) {
+        return 1;
+    }
+    else {
+        return 0;
+    }
 }
 
+// Анализирует все отсчёты с шагом k и порогом L: заполняет results и массив инцидентов incidents.
+// Возвращает количество найденных инцидентов.
 int analyze_all(const int times[], const float iop[], const float srv[], const float ram[],
-                int n, int k, float threshold, AnalysisResult results[], Incident incidents[]) {
+    int n, int k, float threshold, AnalysisResult results[], Incident incidents[]) {
     int i;
     int inc_count = 0;
     int dur = 0;
@@ -205,7 +219,8 @@ int analyze_all(const int times[], const float iop[], const float srv[], const f
             incidents[inc_count].count = cnt;
             incidents[inc_count].duration = dur;
             inc_count++;
-        } else {
+        }
+        else {
             dur = 0;
         }
     }
@@ -213,8 +228,10 @@ int analyze_all(const int times[], const float iop[], const float srv[], const f
     return inc_count;
 }
 
-int save_incidents(const char *filename, const Incident incidents[], int inc_count, int k, float threshold) {
-    FILE *fp;
+// Сохраняет журнал инцидентов в текстовый файл с проверкой аргументов, каждого fprintf, ferror и fclose.
+// Возвращает 1 при успехе или 0 при ошибке.
+int save_incidents(const char* filename, const Incident incidents[], int inc_count, int k, float threshold) {
+    FILE* fp;
     int i;
     int write_ok = 1;
 
@@ -236,14 +253,15 @@ int save_incidents(const char *filename, const Incident incidents[], int inc_cou
             if (fprintf(fp, "Инцидентов не обнаружено.\n") < 0) {
                 write_ok = 0;
             }
-        } else {
+        }
+        else {
             if (fprintf(fp, "Время\tТип\tЗначение Q\tКол-во\tДлительность\n") < 0) {
                 write_ok = 0;
             }
             for (i = 0; i < inc_count && write_ok; i++) {
                 if (fprintf(fp, "%d\t%d\t%.2f%%\t\t%d\t%d\n",
-                            incidents[i].time, incidents[i].type, incidents[i].value,
-                            incidents[i].count, incidents[i].duration) < 0) {
+                    incidents[i].time, incidents[i].type, incidents[i].value,
+                    incidents[i].count, incidents[i].duration) < 0) {
                     write_ok = 0;
                 }
             }
