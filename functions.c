@@ -6,7 +6,7 @@
 
 // Возвращает: >0 — число отсчётов, 0 — пустой файл, -1 — ошибка файла/формата, -2 — переполнение max_n
 int load_from_file(const char *filename, int times[], float iop[], float srv[], float ram[], int max_n) {
-    FILE *fp;
+    FILE *fp = fopen(filename, "r");
     int has_iop[MAX_N] = { 0 };
     int has_srv[MAX_N] = { 0 };
     int has_ram[MAX_N] = { 0 };
@@ -15,14 +15,8 @@ int load_from_file(const char *filename, int times[], float iop[], float srv[], 
     char comp[16];
     int n = 0;
     int res;
-    int read_err;
     int i, j;
 
-    if (filename == NULL || times == NULL || iop == NULL || srv == NULL || ram == NULL || max_n <= 0) {
-        return -1;
-    }
-
-    fp = fopen(filename, "r");
     if (fp == NULL) {
         return -1;
     }
@@ -83,8 +77,9 @@ int load_from_file(const char *filename, int times[], float iop[], float srv[], 
         }
     }
 
-    read_err = (res != EOF || ferror(fp));
-    if (fclose(fp) == EOF || read_err) {
+    fclose(fp);
+
+    if (res != EOF) {
         return -1;
     }
 
@@ -214,49 +209,25 @@ int analyze_all(const int times[], const float iop[], const float srv[], const f
 }
 
 int save_incidents(const char *filename, const Incident incidents[], int inc_count, int k, float threshold) {
-    FILE *fp;
+    FILE *fp = fopen(filename, "w");
     int i;
-    int write_ok = 1;
 
-    if (filename == NULL || inc_count < 0 || (inc_count > 0 && incidents == NULL)) {
-        return 0;
-    }
-
-    fp = fopen(filename, "w");
     if (fp == NULL) {
         return 0;
     }
 
-    if (fprintf(fp, "Журнал инцидентов (Вариант 11, k = %d, L = %.1f%%)\n", k, threshold) < 0) {
-        write_ok = 0;
-    }
-
-    if (write_ok) {
-        if (inc_count == 0) {
-            if (fprintf(fp, "Инцидентов не обнаружено.\n") < 0) {
-                write_ok = 0;
-            }
-        } else {
-            if (fprintf(fp, "Время\tТип\tЗначение Q\tКол-во\tДлительность\n") < 0) {
-                write_ok = 0;
-            }
-            for (i = 0; i < inc_count && write_ok; i++) {
-                if (fprintf(fp, "%d\t%d\t%.2f%%\t\t%d\t%d\n",
-                            incidents[i].time, incidents[i].type, incidents[i].value,
-                            incidents[i].count, incidents[i].duration) < 0) {
-                    write_ok = 0;
-                }
-            }
+    fprintf(fp, "Журнал инцидентов (Вариант 11, k = %d, L = %.1f%%)\n", k, threshold);
+    if (inc_count == 0) {
+        fprintf(fp, "Инцидентов не обнаружено.\n");
+    } else {
+        fprintf(fp, "Время\tТип\tЗначение Q\tКол-во\tДлительность\n");
+        for (i = 0; i < inc_count; i++) {
+            fprintf(fp, "%d\t%d\t%.2f%%\t\t%d\t%d\n",
+                    incidents[i].time, incidents[i].type, incidents[i].value,
+                    incidents[i].count, incidents[i].duration);
         }
     }
 
-    if (ferror(fp)) {
-        write_ok = 0;
-    }
-
-    if (fclose(fp) == EOF) {
-        write_ok = 0;
-    }
-
-    return write_ok;
+    fclose(fp);
+    return 1;
 }
